@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { getFontPreset } from './fonts';
 import {
   computeInvoiceTotals,
+  getInvoiceLabels,
   getInvoiceTitle,
   getTheme,
   InvoiceData,
@@ -108,6 +109,7 @@ function parseDataUrl(dataUrl?: string): { base64: string; ext: 'png' | 'jpeg' }
 export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   const fontPreset = getFontPreset(data.fontId);
   const theme = getTheme(data.themeId);
+  const labels = getInvoiceLabels(data);
   const borderArgb = 'FF' + theme.borderHex.replace('#', '').toUpperCase();
   const accentArgb = 'FF' + theme.accentHex.replace('#', '').toUpperCase();
   const totals = computeInvoiceTotals(data.items);
@@ -183,7 +185,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
 
   // Meta Box (Date, Invoice #, Validity): V1:AD3
   ws.mergeCells(1, 22, 1, 25);
-  ws.getCell(1, 22).value = 'تاریخ صدور :';
+  ws.getCell(1, 22).value = labels.issueDateLabel;
   applyRangeStyle(ws, 1, 22, 1, 25, {
     font: { name: fontPreset.excelBodyFont, size: 10, bold: true, color: { argb: 'FF1E293B' } },
     alignment: { horizontal: 'right', vertical: 'middle' },
@@ -197,7 +199,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   });
 
   ws.mergeCells(2, 22, 2, 25);
-  ws.getCell(2, 22).value = 'شماره سند :';
+  ws.getCell(2, 22).value = labels.invoiceNumberLabel;
   applyRangeStyle(ws, 2, 22, 2, 25, {
     font: { name: fontPreset.excelBodyFont, size: 10, bold: true, color: { argb: 'FF1E293B' } },
     alignment: { horizontal: 'right', vertical: 'middle' },
@@ -222,7 +224,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   let r = 4;
   ws.getRow(r).height = 24;
   ws.mergeCells(r, 1, r, 30);
-  ws.getCell(r, 1).value = 'مشخصات فروشنده';
+  ws.getCell(r, 1).value = labels.sellerSectionTitle;
   applyRangeStyle(ws, r, 1, r, 30, {
     font: { name: fontPreset.excelHeadingFont, size: 11.5, bold: true, color: { argb: theme.excelSectionText } },
     alignment: { horizontal: 'center', vertical: 'middle' },
@@ -307,7 +309,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   r = 7;
   ws.getRow(r).height = 22;
   ws.mergeCells(r, 1, r, 30);
-  ws.getCell(r, 1).value = 'مشخصات خریدار';
+  ws.getCell(r, 1).value = labels.buyerSectionTitle;
   applyRangeStyle(ws, r, 1, r, 30, {
     font: { name: fontPreset.excelHeadingFont, size: 11.5, bold: true, color: { argb: theme.excelSectionText } },
     alignment: { horizontal: 'center', vertical: 'middle' },
@@ -392,7 +394,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   r = 10;
   ws.getRow(r).height = 22;
   ws.mergeCells(r, 1, r, 30);
-  ws.getCell(r, 1).value = 'مشخصات کالا یا خدمات مورد معامله';
+  ws.getCell(r, 1).value = labels.itemsSectionTitle;
   applyRangeStyle(ws, r, 1, r, 30, {
     font: { name: fontPreset.excelHeadingFont, size: 11.5, bold: true, color: { argb: theme.excelSectionText } },
     alignment: { horizontal: 'center', vertical: 'middle' },
@@ -557,7 +559,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   ws.getRow(totalRow).height = 24;
 
   ws.mergeCells(totalRow, 1, totalRow, 8);
-  ws.getCell(totalRow, 1).value = 'جمع کل';
+  ws.getCell(totalRow, 1).value = labels.grandTotalLabel;
   applyRangeStyle(ws, totalRow, 1, totalRow, 8, {
     font: { name: fontPreset.excelHeadingFont, size: 11, bold: true },
     alignment: { horizontal: 'center', vertical: 'middle' },
@@ -594,7 +596,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   if (data.showAmountInWords) {
     ws.getRow(nextRow).height = 22;
     ws.mergeCells(nextRow, 1, nextRow, 30);
-    ws.getCell(nextRow, 1).value = `  جمع کل به حروف : ${numberToPersianWords(totals.grandTotal)} ${data.currency}`;
+    ws.getCell(nextRow, 1).value = `  ${labels.amountInWordsLabel} ${numberToPersianWords(totals.grandTotal)} ${data.currency}`;
     applyRangeStyle(ws, nextRow, 1, nextRow, 30, {
       font: { name: fontPreset.excelBodyFont, size: 10, bold: true, color: { argb: 'FF1E293B' } },
       alignment: { horizontal: 'right', vertical: 'middle' },
@@ -614,7 +616,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
   ws.mergeCells(footerStart, 1, footerStart, 4);
   const cashMark = data.paymentMethod === 'cash' ? '☑' : '☐';
   const nonCashMark = data.paymentMethod === 'noncash' ? '☑' : '☐';
-  ws.getCell(footerStart, 1).value = `  شرایط و نحوه فروش :     ${cashMark} نقدی       ${nonCashMark} غیر نقدی`;
+  ws.getCell(footerStart, 1).value = `  ${labels.paymentLabel}     ${cashMark} ${labels.cashLabel}       ${nonCashMark} ${labels.nonCashLabel}`;
   applyRangeStyle(ws, footerStart, 1, footerStart, 4, {
     font: { name: fontPreset.excelBodyFont, size: 10, bold: true },
     alignment: { horizontal: 'right', vertical: 'middle' },
@@ -623,7 +625,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
 
   // Notes (E..AD, rows footerStart..footerStart+1)
   ws.mergeCells(footerStart, 5, footerStart + 1, 30);
-  ws.getCell(footerStart, 5).value = d(`توضیحات :\n${data.notes}`);
+  ws.getCell(footerStart, 5).value = d(`${labels.notesLabel}\n${data.notes}`);
   applyRangeStyle(ws, footerStart, 5, footerStart + 1, 30, {
     font: { name: fontPreset.excelBodyFont, size: 9.5 },
     alignment: { horizontal: 'right', vertical: 'top', wrapText: true },
@@ -632,7 +634,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
 
   // Seller signature (A..D, rows footerStart+1..footerStart+2)
   ws.mergeCells(footerStart + 1, 1, footerStart + 2, 4);
-  ws.getCell(footerStart + 1, 1).value = 'مهر و امضاء فروشنده';
+  ws.getCell(footerStart + 1, 1).value = labels.sellerSignatureLabel;
   applyRangeStyle(ws, footerStart + 1, 1, footerStart + 2, 4, {
     font: { name: fontPreset.excelBodyFont, size: 10.5, bold: true },
     alignment: { horizontal: 'center', vertical: 'top' },
@@ -654,7 +656,7 @@ export async function exportInvoiceToExcel(data: InvoiceData): Promise<void> {
 
   // Buyer signature (E..AD, row footerStart+2)
   ws.mergeCells(footerStart + 2, 5, footerStart + 2, 30);
-  ws.getCell(footerStart + 2, 5).value = 'مهر و امضاء خریدار';
+  ws.getCell(footerStart + 2, 5).value = labels.buyerSignatureLabel;
   applyRangeStyle(ws, footerStart + 2, 5, footerStart + 2, 30, {
     font: { name: fontPreset.excelBodyFont, size: 10.5, bold: true },
     alignment: { horizontal: 'center', vertical: 'middle' },

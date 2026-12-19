@@ -1,9 +1,23 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Sparkles, Type } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
+  Sparkles,
+  Tag,
+  Type,
+} from 'lucide-react';
 import { FONT_PRESETS } from '@/lib/fonts';
-import { INVOICE_THEMES, InvoiceData } from '@/lib/invoice-types';
+import {
+  DEFAULT_INVOICE_LABELS,
+  getInvoiceLabels,
+  INVOICE_THEMES,
+  InvoiceData,
+  InvoiceLabels,
+} from '@/lib/invoice-types';
 
 interface AppearanceTabProps {
   data: InvoiceData;
@@ -25,11 +39,44 @@ const SAMPLE_SNIPPETS = [
   },
 ];
 
+const LABEL_FIELDS: { key: keyof InvoiceLabels; label: string }[] = [
+  { key: 'issueDateLabel', label: 'برچسب تاریخ صدور' },
+  { key: 'invoiceNumberLabel', label: 'برچسب شماره سند' },
+  { key: 'sellerSectionTitle', label: 'تیتر بخش فروشنده' },
+  { key: 'buyerSectionTitle', label: 'تیتر بخش خریدار' },
+  { key: 'itemsSectionTitle', label: 'تیتر جدول کالا/خدمات' },
+  { key: 'partyNameLabel', label: 'برچسب نام شخص/شرکت' },
+  { key: 'phoneLabel', label: 'برچسب تلفن/نمابر' },
+  { key: 'provinceLabel', label: 'برچسب استان' },
+  { key: 'cityLabel', label: 'برچسب شهرستان' },
+  { key: 'addressLabel', label: 'برچسب نشانی' },
+  { key: 'grandTotalLabel', label: 'متن جمع کل جدول' },
+  { key: 'amountInWordsLabel', label: 'برچسب مبلغ به حروف' },
+  { key: 'paymentLabel', label: 'برچسب نحوه فروش' },
+  { key: 'cashLabel', label: 'گزینه اول پرداخت' },
+  { key: 'nonCashLabel', label: 'گزینه دوم پرداخت' },
+  { key: 'notesLabel', label: 'تیتر توضیحات' },
+  { key: 'sellerSignatureLabel', label: 'متن امضای فروشنده' },
+  { key: 'buyerSignatureLabel', label: 'متن امضای خریدار' },
+];
+
 export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
   const [sampleText, setSampleText] = useState(SAMPLE_SNIPPETS[0].text);
   const [showAllFonts, setShowAllFonts] = useState(false);
+  const [labelsExpanded, setLabelsExpanded] = useState(false);
 
   const displayedFonts = showAllFonts ? FONT_PRESETS : FONT_PRESETS.slice(0, 6);
+  const labels = getInvoiceLabels(data);
+
+  const updateLabel = (key: keyof InvoiceLabels, val: string) => {
+    onChange((prev) => ({
+      ...prev,
+      labels: {
+        ...(prev.labels ?? {}),
+        [key]: val,
+      },
+    }));
+  };
 
   return (
     <div className="space-y-4">
@@ -57,9 +104,9 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
                     className="h-5 w-5 shrink-0 rounded-full border border-black/15 shadow-inner"
                     style={{ backgroundColor: theme.accentHex }}
                   />
-                  <span>{theme.name}</span>
+                  <span className="whitespace-nowrap">{theme.name}</span>
                 </div>
-                {active && <Check className="w-4 h-4 text-slate-900" />}
+                {active && <Check className="w-4 h-4 text-slate-900 shrink-0" />}
               </button>
             );
           })}
@@ -70,12 +117,12 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Type className="w-4 h-4 text-slate-700" />
-            <h3 className="text-xs font-bold text-slate-800">
+            <Type className="w-4 h-4 text-slate-700 shrink-0" />
+            <h3 className="text-xs font-bold text-slate-800 whitespace-nowrap">
               انتخاب و تست زنده فونت ({FONT_PRESETS.length} فونت)
             </h3>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
             <Sparkles className="w-3 h-3" />
             تست همزمان
           </span>
@@ -96,7 +143,7 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
                 key={snippet.label}
                 type="button"
                 onClick={() => setSampleText(snippet.text)}
-                className={`rounded-md px-2 py-1 text-[10px] font-medium transition ${
+                className={`whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-medium transition ${
                   sampleText === snippet.text
                     ? 'bg-slate-900 text-white'
                     : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -132,14 +179,14 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
                   >
                     {preset.label}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {preset.hasNativeFaNum && (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                         اعداد فارسی
                       </span>
                     )}
                     {preset.badge && (
-                      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                      <span className="whitespace-nowrap rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-700">
                         {preset.badge}
                       </span>
                     )}
@@ -167,7 +214,7 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
           <button
             type="button"
             onClick={() => setShowAllFonts((v) => !v)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
+            className="w-full whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition"
           >
             {showAllFonts
               ? 'نمایش فونت‌های برگزیده'
@@ -232,6 +279,68 @@ export function AppearanceTab({ data, onChange }: AppearanceTabProps) {
             className="w-full h-2 accent-slate-900 cursor-pointer"
           />
         </div>
+      </section>
+
+      {/* Editable Fixed Labels (100% Editable Invoice) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setLabelsExpanded((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-right"
+        >
+          <div className="flex items-center gap-2">
+            <Tag className="w-4 h-4 text-slate-700 shrink-0" />
+            <div>
+              <h3 className="text-xs font-bold text-slate-800">
+                ویرایش تمام متون و برچسب‌های ثابت فاکتور
+              </h3>
+              <p className="text-[10.5px] text-slate-500">
+                تیتر بخش‌ها، برچسب امضاها، نقدی/غیرنقدی و...
+              </p>
+            </div>
+          </div>
+          {labelsExpanded ? (
+            <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+          )}
+        </button>
+
+        {labelsExpanded && (
+          <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  onChange((prev) => ({
+                    ...prev,
+                    labels: { ...DEFAULT_INVOICE_LABELS },
+                  }))
+                }
+                className="inline-flex whitespace-nowrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+              >
+                <RotateCcw className="w-3 h-3" />
+                بازگردانی برچسب‌ها
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {LABEL_FIELDS.map((field) => (
+                <div key={field.key}>
+                  <label className="block text-[10.5px] font-medium text-slate-600 mb-1">
+                    {field.label}
+                  </label>
+                  <input
+                    type="text"
+                    value={labels[field.key]}
+                    onChange={(e) => updateLabel(field.key, e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs focus:border-slate-500 focus:outline-none"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

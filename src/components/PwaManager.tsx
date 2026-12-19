@@ -147,8 +147,8 @@ export function InstallAppButton({
       onClick={onClick}
       className={
         compact
-          ? 'inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-95'
-          : 'inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition active:scale-95'
+          ? 'inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs active:scale-95'
+          : 'inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 transition active:scale-95'
       }
     >
       <Download className="w-3.5 h-3.5" />

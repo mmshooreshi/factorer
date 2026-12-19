@@ -140,7 +140,57 @@ export interface InvoiceData {
   sellerSubtitle: string;
   logoDataUrl?: string;
   stampDataUrl?: string;
+  labels?: Partial<InvoiceLabels>;
   updatedAt: string;
+}
+
+export interface InvoiceLabels {
+  issueDateLabel: string;
+  invoiceNumberLabel: string;
+  sellerSectionTitle: string;
+  buyerSectionTitle: string;
+  itemsSectionTitle: string;
+  partyNameLabel: string;
+  phoneLabel: string;
+  provinceLabel: string;
+  cityLabel: string;
+  addressLabel: string;
+  grandTotalLabel: string;
+  amountInWordsLabel: string;
+  paymentLabel: string;
+  cashLabel: string;
+  nonCashLabel: string;
+  notesLabel: string;
+  sellerSignatureLabel: string;
+  buyerSignatureLabel: string;
+}
+
+export const DEFAULT_INVOICE_LABELS: InvoiceLabels = {
+  issueDateLabel: 'تاریخ صدور :',
+  invoiceNumberLabel: 'شماره سند :',
+  sellerSectionTitle: 'مشخصات فروشنده',
+  buyerSectionTitle: 'مشخصات خریدار',
+  itemsSectionTitle: 'مشخصات کالا یا خدمات مورد معامله',
+  partyNameLabel: 'نام شخص حقیقی / حقوقی :',
+  phoneLabel: 'شماره تلفن / نمابر :',
+  provinceLabel: 'نشانی : استان :',
+  cityLabel: 'شهرستان :',
+  addressLabel: 'نشانی :',
+  grandTotalLabel: 'جمع کل',
+  amountInWordsLabel: 'جمع کل به حروف :',
+  paymentLabel: 'شرایط و نحوه فروش :',
+  cashLabel: 'نقدی',
+  nonCashLabel: 'غیر نقدی',
+  notesLabel: 'توضیحات :',
+  sellerSignatureLabel: 'مهر و امضاء فروشنده',
+  buyerSignatureLabel: 'مهر و امضاء خریدار',
+};
+
+export function getInvoiceLabels(data: InvoiceData): InvoiceLabels {
+  return {
+    ...DEFAULT_INVOICE_LABELS,
+    ...(data.labels ?? {}),
+  };
 }
 
 export interface SellerProfile {
@@ -150,6 +200,28 @@ export interface SellerProfile {
   sellerSubtitle: string;
   logoDataUrl?: string;
   stampDataUrl?: string;
+}
+
+export interface BuyerProfile {
+  id: string;
+  label: string;
+  buyer: PartyInfo;
+}
+
+export interface SavedItemPreset {
+  id: string;
+  description: string;
+  unit: string;
+  unitPrice: number;
+  defaultTaxPercent?: number;
+}
+
+export interface InvoicePreset {
+  id: string;
+  name: string;
+  description?: string;
+  template: InvoiceData;
+  createdAt: string;
 }
 
 export const DOCUMENT_TITLES: Record<DocumentKind, string> = {

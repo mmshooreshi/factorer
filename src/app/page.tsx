@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
+  Bookmark,
   CheckCircle2,
   Eye,
   FileSpreadsheet,
@@ -24,24 +26,29 @@ import { exportInvoiceToExcel } from '@/lib/export-excel';
 import { exportInvoiceToPdf } from '@/lib/export-pdf';
 import { FONT_PRESETS } from '@/lib/fonts';
 import {
+  BuyerProfile,
   computeInvoiceTotals,
   DEFAULT_INVOICE,
   DOCUMENT_TITLES,
   INVOICE_THEMES,
   InvoiceData,
+  InvoiceItem,
+  InvoicePreset,
+  SavedItemPreset,
   SellerProfile,
 } from '@/lib/invoice-types';
 import { formatNumber, getTodayJalali } from '@/lib/persian-utils';
+import { readStorage, STORAGE_KEYS, writeStorage } from '@/lib/storage';
 
-const DRAFT_STORAGE_KEY = 'factorer:draft:v1';
-const ARCHIVE_STORAGE_KEY = 'factorer:archive:v1';
-const SELLERS_STORAGE_KEY = 'factorer:sellers:v1';
 const SHEET_WIDTH_PX = 1122;
 
 export default function Home() {
   const [invoice, setInvoice] = useState<InvoiceData>(DEFAULT_INVOICE);
   const [savedInvoices, setSavedInvoices] = useState<InvoiceData[]>([]);
   const [sellerProfiles, setSellerProfiles] = useState<SellerProfile[]>([]);
+  const [buyerProfiles, setBuyerProfiles] = useState<BuyerProfile[]>([]);
+  const [presets, setPresets] = useState<InvoicePreset[]>([]);
+  const [itemBank, setItemBank] = useState<SavedItemPreset[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
@@ -74,7 +81,10 @@ export default function Home() {
     const updateFit = () => {
       const padding = window.innerWidth < 1024 ? 24 : 48;
       const available = Math.max(280, el.clientWidth - padding);
-      const nextFit = Math.min(1, Math.max(0.28, +(available / SHEET_WIDTH_PX).toFixed(3)));
+      const nextFit = Math.min(
+        1,
+        Math.max(0.28, +(available / SHEET_WIDTH_PX).toFixed(3))
+      );
       setFitZoom(nextFit);
     };
 
@@ -87,46 +97,23 @@ export default function Home() {
   // Hydrate from localStorage on mount
   useEffect(() => {
     queueMicrotask(() => {
-      try {
-        const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-        if (rawDraft) {
-          const parsed = JSON.parse(rawDraft) as InvoiceData;
-          if (parsed && Array.isArray(parsed.items) && parsed.seller && parsed.buyer) {
-            setInvoice(parsed);
-          }
-        }
-
-        const rawArchive = localStorage.getItem(ARCHIVE_STORAGE_KEY);
-        if (rawArchive) {
-          const parsedArchive = JSON.parse(rawArchive) as InvoiceData[];
-          if (Array.isArray(parsedArchive)) {
-            setSavedInvoices(parsedArchive);
-          }
-        }
-
-        const rawSellers = localStorage.getItem(SELLERS_STORAGE_KEY);
-        if (rawSellers) {
-          const parsedSellers = JSON.parse(rawSellers) as SellerProfile[];
-          if (Array.isArray(parsedSellers)) {
-            setSellerProfiles(parsedSellers);
-          }
-        }
-      } catch {
-        // Fallback to defaults if localStorage is unavailable or corrupted
-      } finally {
-        setHydrated(true);
+      const draft = readStorage<InvoiceData | null>(STORAGE_KEYS.draft, null);
+      if (draft && Array.isArray(draft.items) && draft.seller && draft.buyer) {
+        setInvoice(draft);
       }
+      setSavedInvoices(readStorage<InvoiceData[]>(STORAGE_KEYS.archive, []));
+      setSellerProfiles(readStorage<SellerProfile[]>(STORAGE_KEYS.sellers, []));
+      setBuyerProfiles(readStorage<BuyerProfile[]>(STORAGE_KEYS.buyers, []));
+      setPresets(readStorage<InvoicePreset[]>(STORAGE_KEYS.presets, []));
+      setItemBank(readStorage<SavedItemPreset[]>(STORAGE_KEYS.itemBank, []));
+      setHydrated(true);
     });
   }, []);
 
   // Auto-save draft
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(invoice));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeStorage(STORAGE_KEYS.draft, invoice);
   }, [invoice, hydrated]);
 
   const updateInvoice = (updater: (prev: InvoiceData) => InvoiceData) => {
@@ -138,20 +125,17 @@ export default function Home() {
 
   const persistArchive = (next: InvoiceData[]) => {
     setSavedInvoices(next);
-    try {
-      localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeStorage(STORAGE_KEYS.archive, next);
   };
 
   const persistSellers = (next: SellerProfile[]) => {
     setSellerProfiles(next);
-    try {
-      localStorage.setItem(SELLERS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
+    writeStorage(STORAGE_KEYS.sellers, next);
+  };
+
+  const persistBuyers = (next: BuyerProfile[]) => {
+    setBuyerProfiles(next);
+    writeStorage(STORAGE_KEYS.buyers, next);
   };
 
   const handleSaveToArchive = () => {
@@ -166,6 +150,33 @@ export default function Home() {
         : [entry, ...savedInvoices];
     persistArchive(next);
     showToast('سند در بایگانی ذخیره شد');
+  };
+
+  const handleSaveAsPreset = (name: string) => {
+    const newPreset: InvoicePreset = {
+      id: `preset-${Date.now()}`,
+      name,
+      template: { ...invoice },
+      createdAt: new Date().toISOString(),
+    };
+    const next = [newPreset, ...presets];
+    setPresets(next);
+    writeStorage(STORAGE_KEYS.presets, next);
+    showToast(`قالب «${name}» ذخیره شد`);
+  };
+
+  const handleSaveItemPreset = (item: InvoiceItem) => {
+    if (!item.description.trim()) return;
+    const entry: SavedItemPreset = {
+      id: `bank-${Date.now()}`,
+      description: item.description.trim(),
+      unit: item.unit || 'عدد',
+      unitPrice: item.unitPrice,
+    };
+    const next = [entry, ...itemBank];
+    setItemBank(next);
+    writeStorage(STORAGE_KEYS.itemBank, next);
+    showToast(`«${entry.description}» به بانک اقلام اضافه شد`);
   };
 
   const handleLoadInvoice = (loaded: InvoiceData) => {
@@ -248,6 +259,30 @@ export default function Home() {
 
   const handleDeleteSellerProfile = (id: string) => {
     persistSellers(sellerProfiles.filter((p) => p.id !== id));
+    showToast('پروفایل فروشنده حذف شد');
+  };
+
+  const handleSaveBuyerProfile = (label: string) => {
+    const profile: BuyerProfile = {
+      id: `buyer-${Date.now()}`,
+      label,
+      buyer: { ...invoice.buyer },
+    };
+    persistBuyers([profile, ...buyerProfiles]);
+    showToast('پروفایل خریدار ذخیره شد');
+  };
+
+  const handleLoadBuyerProfile = (profile: BuyerProfile) => {
+    updateInvoice((prev) => ({
+      ...prev,
+      buyer: { ...profile.buyer },
+    }));
+    showToast(`مشتری «${profile.label}» اعمال شد`);
+  };
+
+  const handleDeleteBuyerProfile = (id: string) => {
+    persistBuyers(buyerProfiles.filter((p) => p.id !== id));
+    showToast('پروفایل خریدار حذف شد');
   };
 
   const handleExportExcel = async () => {
@@ -297,48 +332,55 @@ export default function Home() {
               پیش‌فاکتور و صورتحساب رسمی • خروجی اکسل، PDF و چاپ A4 افقی
             </p>
             <p className="sm:hidden truncate text-[11px] font-medium text-emerald-700 tabular-nums">
-              جمع کل: {formatNumber(totals.grandTotal, invoice.usePersianDigits, false)}{' '}
+              جمع: {formatNumber(totals.grandTotal, invoice.usePersianDigits, false)}{' '}
               {invoice.currency}
             </p>
           </div>
         </div>
 
-        {/* Mobile Quick Actions (Save + Install) */}
-        <div className="flex items-center gap-1.5 lg:hidden">
+        {/* Mobile Quick Actions */}
+        <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
           <InstallAppButton
             canInstall={pwa.canInstall}
             onClick={pwa.triggerInstall}
             compact
           />
+          <Link
+            href="/saved"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-bold text-indigo-800 active:bg-indigo-100"
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            پریست‌ها
+          </Link>
           <button
             type="button"
             onClick={handleSaveToArchive}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 active:bg-slate-100"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 active:bg-slate-100"
           >
             <Save className="w-3.5 h-3.5" />
             ذخیره
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 active:bg-slate-100"
-            title="چاپ"
-          >
-            <Printer className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Desktop Export & Actions */}
-        <div className="hidden lg:flex items-center gap-2">
+        <div className="hidden lg:flex shrink-0 items-center gap-2">
           <InstallAppButton
             canInstall={pwa.canInstall}
             onClick={pwa.triggerInstall}
           />
 
+          <Link
+            href="/saved"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition"
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            ذخیره‌ها و پریست‌ها
+          </Link>
+
           <button
             type="button"
             onClick={handleSaveToArchive}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Save className="w-3.5 h-3.5" />
             ذخیره
@@ -348,7 +390,7 @@ export default function Home() {
             type="button"
             onClick={handleExportExcel}
             disabled={exporting !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             {exporting === 'excel' ? 'در حال ساخت...' : 'خروجی اکسل'}
@@ -358,7 +400,7 @@ export default function Home() {
             type="button"
             onClick={handleExportPdf}
             disabled={exporting !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             <FileText className="w-3.5 h-3.5" />
             {exporting === 'pdf' ? 'در حال ساخت...' : 'دانلود PDF'}
@@ -367,7 +409,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Printer className="w-3.5 h-3.5" />
             چاپ
@@ -387,8 +429,12 @@ export default function Home() {
             data={invoice}
             savedInvoices={savedInvoices}
             sellerProfiles={sellerProfiles}
+            buyerProfiles={buyerProfiles}
+            itemBank={itemBank}
             onChange={updateInvoice}
             onSaveInvoice={handleSaveToArchive}
+            onSaveAsPreset={handleSaveAsPreset}
+            onSaveItemPreset={handleSaveItemPreset}
             onLoadInvoice={handleLoadInvoice}
             onDeleteInvoice={handleDeleteInvoice}
             onCreateNew={handleCreateNew}
@@ -396,6 +442,9 @@ export default function Home() {
             onSaveSellerProfile={handleSaveSellerProfile}
             onLoadSellerProfile={handleLoadSellerProfile}
             onDeleteSellerProfile={handleDeleteSellerProfile}
+            onSaveBuyerProfile={handleSaveBuyerProfile}
+            onLoadBuyerProfile={handleLoadBuyerProfile}
+            onDeleteBuyerProfile={handleDeleteBuyerProfile}
           />
         </aside>
 
@@ -409,10 +458,10 @@ export default function Home() {
           {/* Preview Controls + Quick Font & Theme Strip */}
           <div className="no-print mb-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-medium text-slate-600">
+              <div className="text-xs font-medium text-slate-600 whitespace-nowrap">
                 پیش‌نمایش زنده (قطع A4 افقی)
               </div>
-              <div className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2 py-1 shadow-2xs">
+              <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-white px-2 py-1 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => stepZoom(-0.1)}
@@ -435,7 +484,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => setFitMode(true)}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
                     fitMode
                       ? 'bg-slate-900 text-white'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -461,7 +510,7 @@ export default function Home() {
                         updateInvoice((prev) => ({ ...prev, themeId: t.id }))
                       }
                       title={t.name}
-                      className={`h-5 w-5 rounded-full border transition ${
+                      className={`h-5 w-5 shrink-0 rounded-full border transition ${
                         active
                           ? 'scale-110 ring-2 ring-slate-900 ring-offset-1 border-white'
                           : 'border-black/15 opacity-80 hover:opacity-100'
@@ -483,7 +532,7 @@ export default function Home() {
                         updateInvoice((prev) => ({ ...prev, fontId: preset.id }))
                       }
                       style={{ fontFamily: preset.bodyFamily }}
-                      className={`shrink-0 rounded-xl px-2.5 py-1 text-xs transition ${
+                      className={`shrink-0 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs transition ${
                         active
                           ? 'bg-slate-900 text-white font-bold shadow-xs'
                           : 'border border-slate-300/80 bg-white text-slate-700 hover:bg-slate-50'
@@ -516,7 +565,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => setMobilePane('editor')}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex whitespace-nowrap flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition ${
             mobilePane === 'editor'
               ? 'bg-slate-900 text-white font-bold'
               : 'text-slate-600 active:bg-slate-100'
@@ -529,7 +578,7 @@ export default function Home() {
         <button
           type="button"
           onClick={() => setMobilePane('preview')}
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex whitespace-nowrap flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[11px] font-medium transition ${
             mobilePane === 'preview'
               ? 'bg-slate-900 text-white font-bold'
               : 'text-slate-600 active:bg-slate-100'
@@ -543,7 +592,7 @@ export default function Home() {
           type="button"
           onClick={handleExportExcel}
           disabled={exporting !== null}
-          className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-emerald-50 py-2 text-[11px] font-medium text-emerald-800 active:bg-emerald-100 disabled:opacity-50"
+          className="flex whitespace-nowrap flex-col items-center justify-center gap-0.5 rounded-xl bg-emerald-50 py-2 text-[11px] font-medium text-emerald-800 active:bg-emerald-100 disabled:opacity-50"
         >
           <FileSpreadsheet className="w-4 h-4" />
           <span>{exporting === 'excel' ? '...' : 'اکسل'}</span>
@@ -553,7 +602,7 @@ export default function Home() {
           type="button"
           onClick={handleExportPdf}
           disabled={exporting !== null}
-          className="flex flex-col items-center justify-center gap-0.5 rounded-xl bg-indigo-50 py-2 text-[11px] font-medium text-indigo-900 active:bg-indigo-100 disabled:opacity-50"
+          className="flex whitespace-nowrap flex-col items-center justify-center gap-0.5 rounded-xl bg-indigo-50 py-2 text-[11px] font-medium text-indigo-900 active:bg-indigo-100 disabled:opacity-50"
         >
           <FileText className="w-4 h-4" />
           <span>{exporting === 'pdf' ? '...' : 'PDF'}</span>
@@ -562,9 +611,9 @@ export default function Home() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="no-print fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg lg:bottom-4">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toast}</span>
+        <div className="no-print fixed bottom-20 left-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg lg:bottom-4 animate-sheet-up">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="whitespace-nowrap">{toast}</span>
         </div>
       )}
 

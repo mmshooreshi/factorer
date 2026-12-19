@@ -5,6 +5,7 @@ import { getFontPreset } from '@/lib/fonts';
 import {
   computeInvoiceTotals,
   computeItemTotals,
+  getInvoiceLabels,
   getInvoiceTitle,
   getTheme,
   InvoiceData,
@@ -23,6 +24,7 @@ interface InvoicePreviewProps {
 export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
   const font = getFontPreset(data.fontId);
   const theme = getTheme(data.themeId);
+  const labels = getInvoiceLabels(data);
   const totals = computeInvoiceTotals(data.items);
   const d = (v: string | number) => formatDigits(v, data.usePersianDigits);
   const money = (v: number) => formatNumber(v, data.usePersianDigits, false);
@@ -123,7 +125,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
               className="grid grid-cols-[88px_1fr] items-center px-3 py-1.5"
               style={{ borderBottom: borderStyle }}
             >
-              <span className="font-bold text-slate-700">تاریخ صدور :</span>
+              <span className="font-bold text-slate-700">{labels.issueDateLabel}</span>
               <span
                 className="font-bold text-center tabular-nums"
                 dir="ltr"
@@ -136,7 +138,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
               className="grid grid-cols-[88px_1fr] items-center px-3 py-1.5"
               style={{ borderBottom: borderStyle }}
             >
-              <span className="font-bold text-slate-700">شماره سند :</span>
+              <span className="font-bold text-slate-700">{labels.invoiceNumberLabel}</span>
               <span
                 className="font-bold text-center tabular-nums"
                 dir="ltr"
@@ -161,7 +163,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             borderBottom: borderStyle,
           }}
         >
-          مشخصات فروشنده
+          {labels.sellerSectionTitle}
         </div>
 
         <div
@@ -173,7 +175,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
         >
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
             <span className="font-bold text-slate-700 shrink-0">
-              نام شخص حقیقی / حقوقی :
+              {labels.partyNameLabel}
             </span>
             <span className="font-bold text-slate-950">{data.seller.name}</span>
           </div>
@@ -193,7 +195,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             </div>
           )}
           <div className="px-3 py-1.5 flex items-center gap-1.5 tabular-nums">
-            <span className="font-bold text-slate-700 shrink-0">شماره تلفن / نمابر :</span>
+            <span className="font-bold text-slate-700 shrink-0">{labels.phoneLabel}</span>
             <span className="font-bold text-slate-950" dir="ltr">
               {d(data.seller.phone)}
             </span>
@@ -208,15 +210,15 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
           }}
         >
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
-            <span className="font-bold text-slate-700">نشانی : استان :</span>
+            <span className="font-bold text-slate-700">{labels.provinceLabel}</span>
             <span className="font-bold">{data.seller.province}</span>
           </div>
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
-            <span className="font-bold text-slate-700">شهرستان :</span>
+            <span className="font-bold text-slate-700">{labels.cityLabel}</span>
             <span className="font-bold">{data.seller.city}</span>
           </div>
           <div className="px-3 py-1.5 flex items-center gap-1.5">
-            <span className="font-bold text-slate-700 shrink-0">نشانی :</span>
+            <span className="font-bold text-slate-700 shrink-0">{labels.addressLabel}</span>
             <span className="font-semibold text-slate-950">
               {d(data.seller.address)}
               {data.showOfficialIds && data.seller.postalCode
@@ -236,7 +238,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             borderBottom: borderStyle,
           }}
         >
-          مشخصات خریدار
+          {labels.buyerSectionTitle}
         </div>
 
         <div
@@ -248,7 +250,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
         >
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
             <span className="font-bold text-slate-700 shrink-0">
-              نام شخص حقیقی / حقوقی :
+              {labels.partyNameLabel}
             </span>
             <span className="font-bold text-slate-950">{data.buyer.name}</span>
           </div>
@@ -268,7 +270,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             </div>
           )}
           <div className="px-3 py-1.5 flex items-center gap-1.5 tabular-nums">
-            <span className="font-bold text-slate-700 shrink-0">شماره تلفن / نمابر :</span>
+            <span className="font-bold text-slate-700 shrink-0">{labels.phoneLabel}</span>
             <span className="font-bold text-slate-950" dir="ltr">
               {d(data.buyer.phone)}
             </span>
@@ -283,15 +285,15 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
           }}
         >
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
-            <span className="font-bold text-slate-700">نشانی : استان :</span>
+            <span className="font-bold text-slate-700">{labels.provinceLabel}</span>
             <span className="font-bold">{data.buyer.province}</span>
           </div>
           <div className="px-3 py-1.5 flex items-center gap-1.5" style={{ borderLeft: borderStyle }}>
-            <span className="font-bold text-slate-700">شهرستان :</span>
+            <span className="font-bold text-slate-700">{labels.cityLabel}</span>
             <span className="font-bold">{data.buyer.city}</span>
           </div>
           <div className="px-3 py-1.5 flex items-center gap-1.5">
-            <span className="font-bold text-slate-700 shrink-0">نشانی :</span>
+            <span className="font-bold text-slate-700 shrink-0">{labels.addressLabel}</span>
             <span className="font-semibold text-slate-950">
               {d(data.buyer.address)}
               {data.showOfficialIds && data.buyer.postalCode
@@ -311,7 +313,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             borderBottom: borderStyle,
           }}
         >
-          مشخصات کالا یا خدمات مورد معامله
+          {labels.itemsSectionTitle}
         </div>
 
         <table
@@ -452,7 +454,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
                   borderLeft: borderStyle,
                 }}
               >
-                جمع کل
+                {labels.grandTotalLabel}
               </td>
               <td
                 className="px-1.5 py-1.5"
@@ -514,7 +516,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
             className="px-3 py-1.5 text-[11.5px] flex items-center gap-2 bg-slate-50/70"
             style={{ borderBottom: borderStyle }}
           >
-            <span className="font-bold text-slate-700">جمع کل به حروف :</span>
+            <span className="font-bold text-slate-700">{labels.amountInWordsLabel}</span>
             <span className="font-bold text-slate-950">
               {numberToPersianWords(totals.grandTotal)} {data.currency}
             </span>
@@ -532,7 +534,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
               className="px-3 py-2 flex items-center justify-between gap-2"
               style={{ borderBottom: borderStyle }}
             >
-              <span className="font-bold text-slate-800">شرایط و نحوه فروش :</span>
+              <span className="font-bold text-slate-800">{labels.paymentLabel}</span>
               <div className="flex items-center gap-4">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <span
@@ -545,7 +547,7 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
                   >
                     {data.paymentMethod === 'cash' ? '✓' : ''}
                   </span>
-                  نقدی
+                  {labels.cashLabel}
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <span
@@ -558,14 +560,14 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
                   >
                     {data.paymentMethod === 'noncash' ? '✓' : ''}
                   </span>
-                  غیر نقدی
+                  {labels.nonCashLabel}
                 </span>
               </div>
             </div>
 
             <div className="flex-1 min-h-[115px] p-2.5 flex flex-col items-center justify-between relative">
               <span className="font-bold text-slate-800 self-start">
-                مهر و امضاء فروشنده
+                {labels.sellerSignatureLabel}
               </span>
               {data.stampDataUrl && (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -584,14 +586,14 @@ export function InvoicePreview({ data, sheetRef }: InvoicePreviewProps) {
               className="flex-1 px-3 py-2 text-[11px] leading-relaxed"
               style={{ borderBottom: borderStyle }}
             >
-              <div className="font-bold text-slate-800 mb-1">توضیحات :</div>
+              <div className="font-bold text-slate-800 mb-1">{labels.notesLabel}</div>
               <div className="whitespace-pre-line text-slate-800">
                 {d(data.notes)}
               </div>
             </div>
 
             <div className="h-[46px] flex items-center justify-center font-bold text-slate-800">
-              مهر و امضاء خریدار
+              {labels.buyerSignatureLabel}
             </div>
           </div>
         </div>
