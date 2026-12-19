@@ -2,8 +2,43 @@
 
 import React, { useRef, useState } from 'react';
 import { BookmarkPlus, ImagePlus, Trash2, UserCheck } from 'lucide-react';
+import { CustomCombobox } from '@/components/ui/CustomCombobox';
 import { resizeImageToDataUrl } from '@/lib/image-utils';
 import { InvoiceData, PartyInfo, SellerProfile } from '@/lib/invoice-types';
+
+const IRAN_PROVINCES = [
+  'تهران',
+  'اصفهان',
+  'خراسان رضوی',
+  'فارس',
+  'آذربایجان شرقی',
+  'البرز',
+  'مازندران',
+  'گیلان',
+  'خوزستان',
+  'قم',
+  'کرمان',
+  'یزد',
+  'مرکزی',
+  'قزوین',
+  'آذربایجان غربی',
+  'همدان',
+  'زنجان',
+  'گلستان',
+  'سمنان',
+  'کرمانشاه',
+  'بوشهر',
+  'هرمزگان',
+  'لرستان',
+  'اردبیل',
+  'کردستان',
+  'سیستان و بلوچستان',
+  'چهارمحال و بختیاری',
+  'خراسان شمالی',
+  'خراسان جنوبی',
+  'کهگیلویه و بویراحمد',
+  'ایلام',
+];
 
 interface PartiesTabProps {
   data: InvoiceData;
@@ -314,11 +349,12 @@ function PartyForm({
       <div className="grid grid-cols-2 gap-2.5">
         <div>
           <label className="block text-[11px] text-slate-600 mb-1">استان</label>
-          <input
-            type="text"
+          <CustomCombobox
             value={party.province}
-            onChange={(e) => onChange('province', e.target.value)}
-            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-slate-500 focus:outline-none"
+            options={IRAN_PROVINCES}
+            onChange={(val) => onChange('province', val)}
+            title="انتخاب استان"
+            placeholder="انتخاب استان..."
           />
         </div>
 

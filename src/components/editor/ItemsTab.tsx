@@ -4,12 +4,13 @@ import React from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  Calendar,
   Copy,
   Percent,
   Plus,
   Trash2,
 } from 'lucide-react';
+import { CustomCombobox } from '@/components/ui/CustomCombobox';
+import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import {
   computeItemTotals,
   DOCUMENT_TITLES,
@@ -19,7 +20,6 @@ import {
 } from '@/lib/invoice-types';
 import {
   formatNumber,
-  getTodayJalali,
   parseNumberInput,
 } from '@/lib/persian-utils';
 
@@ -28,7 +28,20 @@ interface ItemsTabProps {
   onChange: (updater: (prev: InvoiceData) => InvoiceData) => void;
 }
 
-const COMMON_UNITS = ['عدد', 'دستگاه', 'متر', 'کیلوگرم', 'بسته', 'ساعت', 'خدمت'];
+const COMMON_UNITS = [
+  'عدد',
+  'دستگاه',
+  'متر',
+  'کیلوگرم',
+  'بسته',
+  'کارتن',
+  'ساعت',
+  'خدمت',
+  'رول',
+  'جفت',
+  'شاخه',
+  'لیتر',
+];
 
 export function ItemsTab({ data, onChange }: ItemsTabProps) {
   const money = (v: number) => formatNumber(v, data.usePersianDigits, false);
@@ -173,29 +186,15 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-medium text-slate-600">
-                تاریخ صدور
-              </label>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange((prev) => ({ ...prev, issueDate: getTodayJalali() }))
-                }
-                className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 hover:text-slate-900"
-              >
-                <Calendar className="w-3 h-3" />
-                امروز
-              </button>
-            </div>
-            <input
-              type="text"
-              dir="ltr"
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              تاریخ صدور
+            </label>
+            <JalaliDatePicker
               value={data.issueDate}
-              onChange={(e) =>
-                onChange((prev) => ({ ...prev, issueDate: e.target.value }))
+              onChange={(val) =>
+                onChange((prev) => ({ ...prev, issueDate: val }))
               }
-              className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-center tabular-nums focus:border-slate-500 focus:outline-none"
+              usePersianDigits={data.usePersianDigits}
             />
           </div>
         </div>
@@ -364,6 +363,7 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
                     <input
                       type="text"
                       dir="ltr"
+                      inputMode="decimal"
                       value={item.quantity || ''}
                       onChange={(e) =>
                         updateItem(item.id, {
@@ -378,14 +378,12 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
                     <label className="block text-[10px] text-slate-500 mb-0.5">
                       واحد
                     </label>
-                    <input
-                      type="text"
-                      list="invoice-units"
+                    <CustomCombobox
                       value={item.unit}
-                      onChange={(e) =>
-                        updateItem(item.id, { unit: e.target.value })
-                      }
-                      className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-center focus:border-slate-500 focus:outline-none"
+                      options={COMMON_UNITS}
+                      onChange={(val) => updateItem(item.id, { unit: val })}
+                      title="انتخاب واحد کالا یا خدمات"
+                      placeholder="واحد"
                     />
                   </div>
 
@@ -396,6 +394,7 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
                     <input
                       type="text"
                       dir="ltr"
+                      inputMode="numeric"
                       value={item.unitPrice || ''}
                       onChange={(e) =>
                         updateItem(item.id, {
@@ -415,6 +414,7 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
                     <input
                       type="text"
                       dir="ltr"
+                      inputMode="numeric"
                       value={item.discount || ''}
                       onChange={(e) =>
                         updateItem(item.id, {
@@ -441,6 +441,7 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
                     <input
                       type="text"
                       dir="ltr"
+                      inputMode="numeric"
                       value={item.tax || ''}
                       onChange={(e) =>
                         updateItem(item.id, {
@@ -468,12 +469,6 @@ export function ItemsTab({ data, onChange }: ItemsTabProps) {
             </div>
           )}
         </div>
-
-        <datalist id="invoice-units">
-          {COMMON_UNITS.map((u) => (
-            <option key={u} value={u} />
-          ))}
-        </datalist>
       </section>
 
       {/* Notes */}
